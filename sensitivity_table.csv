@@ -1,0 +1,10 @@
+change,test_prevalence,roc_auc,pr_auc,pr_lift,brier,OR_rain_today_per10mm,OR_low,OR_high,conclusion_holds
+Base model,0.0294,0.8193,0.1704,5.7939,0.0264,2.6774,2.3582,3.0398,yes
+Rainfall source: ERA5 (target and rain features),0.0207,0.7994,0.1218,5.8869,0.0192,2.5997,2.2955,2.9441,yes
+Cap rain today at 100 mm (extremes),0.0294,0.8195,0.1705,5.7976,0.0264,2.6972,2.371,3.0683,yes
+Linear rain instead of log(1 + rain) (functional form),0.0294,0.7737,0.1502,5.1061,0.027,1.5595,1.4089,1.7263,check
+Heavy-day threshold 10 mm instead of 20 mm,0.0828,0.8008,0.2861,3.4558,0.0674,2.3896,2.2038,2.591,yes
+Drop pressure change,0.0294,0.8173,0.1586,5.3931,0.0266,2.6288,2.3163,2.9833,yes
+Drop highland flag,0.0294,0.8201,0.1799,6.117,0.0264,2.6881,2.372,3.0464,yes
+Toggle humidity x season interaction,0.0294,0.8168,0.1742,5.9241,0.0264,2.6873,2.3666,3.0515,yes
+Random split instead of time-based (leakage check),0.0388,0.7882,0.1782,4.5953,0.035,2.7504,2.4191,3.127,check

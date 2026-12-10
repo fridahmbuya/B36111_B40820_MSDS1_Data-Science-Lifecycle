@@ -1,0 +1,137 @@
+Loaded 1250 headlines, 2019-04-02 to 2024-03-31
+
+==============================================================================
+Q1. Text preprocessing (each step justified)
+==============================================================================
+Removed 375 duplicate headlines (same story syndicated by several outlets); 875 remain.
+Steps and why:
+  1. Lower-case, remove URLs and the appended source name: the outlet name is not content and would create fake themes.
+  2. Tokenise on letters only: headlines are short and numbers/punctuation add noise.
+  3. Remove stop words but KEEP negations (no, not, never, without ...): 'no deaths' and 'deaths' differ.
+     Also removed the words uganda, ugandan and kampala: they occur in nearly every headline.
+  4. Stemming (Porter stemmer (NLTK)) instead of lemmatising: it needs no corpus download, is fast, and merges flood / floods / flooding, which matters for short headlines.
+Tokens per headline: 8.8 before stop-word removal, 6.4 after.
+Headlines keeping at least one negation word: 8 (0.9%).
+Example before -> after:
+   More bang for the climate buck : study identifies hotspots for adaptation funding -> bang climat buck studi identifi hotspot adapt fund
+   Pastoralists cry foul over cattle movement ban -> pastoralist foul cattl movement ban
+   Uganda : Government to Construct Irrigation Schemes , Boost Production -> govern construct irrig scheme boost product
+
+Representation: TF-IDF with unigrams and bigrams (min_df=3, max_df=0.5, sublinear tf).
+Why TF-IDF over plain Bag of Words: it down-weights words that appear in many headlines and keeps rarer, more informative ones; bigrams keep phrases such as 'heavy rain'.
+Matrix: 873 documents x 663 terms, 99.1% sparse.
+Highest mean TF-IDF terms: floods, africa, climate, farmers, landslides, kenya, kill, rains, change, food, climate change, east, dead, east africa, heavy, coffee, drought, agriculture, heavy rains, global
+
+==============================================================================
+ K-means clustering to find themes (K chosen with silhouette and inertia)
+==============================================================================
+ K  inertia  silhouette
+ 3 818.3476      0.0276
+ 4 811.6520      0.0245
+ 5 806.0930      0.0323
+ 6 796.2190      0.0382
+ 7 787.8296      0.0401
+ 8 783.3905      0.0439
+ 9 777.3342      0.0450
+10 772.2814      0.0400
+Chosen K = 8: best silhouette among K = 4 to 8 (fewer than 4 clusters is too coarse to be useful as themes). Silhouette scores for sparse text are always low, so they are used to compare values of K, not as proof of clean groups.
+
+Cluster sizes:
+ cluster
+0     20
+1    466
+2     87
+3     68
+4     39
+5    109
+6     34
+7     50
+
+Cluster 0 (2% of headlines): death, death toll, toll, rises, toll rises, floods death, floods, toll floods
+   - Latest Uganda flood death toll rises to 22
+   - Uganda landslide death toll rises to 15
+   - Uganda : Kasese Landslide Death Toll Rises to 15
+
+Cluster 1 (53% of headlines): climate, kenya, change, climate change, coffee, global, farming, shs
+   - Kenya : How Kenya Plunged Into the Grip of Climate Change
+   - Climate Change - Africa : ICT and the Future of Farming
+   - The pattern of climate change is more visible than ever
+
+Cluster 2 (10% of headlines): africa, east, east africa, food, horn africa, horn, million, crisis
+   - East Africa : Horn of Africa Facing Fresh Food Shortage
+   - East Africa :  Floods Kill 200 People , Affect 2 . 8 Million Others in East Africa  
+   - Africa Quest for Food Self - Sufficiency Requires Servant Leader
+
+Cluster 3 (8% of headlines): farmers, income, coffee, farmers income, imports, seed, raises, production
+   - Ugandan farmers test big - data solutions to climate challenges
+   - How to become a contract farmer
+   - Why crop farmers should keep bees
+
+Cluster 4 (4% of headlines): agriculture, years, govt, drought, youth, agriculture production, recorded, change
+   - Agriculture still limping after 35 years of NRM govt
+   - Uganda : Agriculture Still Limping After 35 Years of NRM Govt
+   - JICA 20 years of development cooperation in Uganda agriculture sector
+
+Cluster 5 (12% of headlines): floods, kill, floods landslides, floods kill, eastern, landslides, dead, africa
+   - Floods in Uganda - Global Times
+   - Flooding
+   - Indian Ocean Dipole : What is it and why is it linked to floods and bushfires ? 
+
+Cluster 6 (4% of headlines): rains, heavy rains, heavy, kill, landslides, kill heavy, rains trigger, business
+   - Collapsing perimeter walls : Is it heavy rain or engineering
+   - 17 killed in Uganda after heavy rains , flooding
+   - 17 Killed After Heavy Rains , Flooding Leadership Newspaper
+
+Cluster 7 (6% of headlines): landslides, red, red cross, cross, kill, missing, dozens, missing landslides
+   - Six dead , dozens missing in Uganda landslides , says Red Cross
+   - Red Cross : Dozens missing after Uganda landslides | World
+   - Six dead , dozens missing in Uganda landslides : Red Cross
+
+==============================================================================
+ Indirect integration: do hazard headlines track heavy-rain days?
+==============================================================================
+Headlines per keyword theme (a headline can carry several):
+flood                  150
+heavy_rain_storm        48
+landslide               85
+drought_hunger          46
+crops_farming          157
+deaths_displacement    147
+forecast_warning        43
+Hazard headlines (flood, heavy rain/storm or landslide): 239 (27.4%)
+
+Cluster by theme (share of headlines in the cluster carrying each theme):
+         th_flood  th_heavy_rain_storm  th_landslide  th_drought_hunger  th_crops_farming  th_deaths_displacement  th_forecast_warning
+cluster                                                                                                                               
+0            0.60                 0.05          0.30               0.00              0.00                    1.00                 0.00
+1            0.00                 0.02          0.02               0.05              0.12                    0.04                 0.06
+2            0.14                 0.00          0.02               0.15              0.02                    0.15                 0.05
+3            0.01                 0.00          0.00               0.04              1.00                    0.03                 0.01
+4            0.00                 0.03          0.00               0.13              0.69                    0.03                 0.00
+5            1.00                 0.01          0.16               0.03              0.02                    0.36                 0.05
+6            0.21                 0.94          0.38               0.00              0.00                    0.59                 0.09
+7            0.14                 0.08          0.78               0.00              0.00                    0.66                 0.08
+
+Months with both sources: 18
+                                            timing  rho_raw  p_raw  rho_deseasonalised  p_deseason  n_months
+news a month BEFORE the rain (would be predictive)    0.266  0.303               0.066       0.801        17
+                            news in the SAME month    0.692  0.001               0.715       0.001        18
+       news a month AFTER the rain (reporting lag)    0.009  0.974              -0.058       0.824        17
+Deseasonalised = each series minus its calendar-month average, so shared seasonality is removed.
+Headlines are written after events, so they are context for the model's findings, not same-day predictors (using them as features would leak the outcome).
+
+District mentions vs heavy-day rate:
+             headlines_naming_district  hazard_headlines  heavy_day_rate
+Arua                                 0                 0          0.0557
+Fort Portal                          0                 0          0.0322
+Gulu                                 0                 0          0.0431
+Kabale                               1                 0          0.0306
+Kasese                               2                 2          0.0286
+Masaka                               1                 0          0.0310
+Mbale                                5                 5          0.0604
+Mbarara                              1                 0          0.0306
+Pakwach                              0                 0          0.0271
+Soroti                               1                 0          0.0290
+Spearman across 10 districts: rho = 0.16, p = 0.67 (tiny sample, descriptive only)
+
+Saved text_themes.csv, B40820_B36111_text_model.pkl, figures/.

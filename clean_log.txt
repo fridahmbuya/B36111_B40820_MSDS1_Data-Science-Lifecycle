@@ -1,0 +1,52 @@
+Loaded: (25570, 12)
+Duplicate district-days: 0
+Districts with missing calendar days: none
+  rain_power: 0 impossible values, 0 missing
+  rain_era5: 0 impossible values, 0 missing
+  temp: 0 impossible values, 0 missing
+  humidity: 0 impossible values, 0 missing
+  wind: 0 impossible values, 0 missing
+  pressure: 0 impossible values, 0 missing
+  solar: 0 impossible values, 0 missing
+Correlation POWER vs ERA5 rainfall: 0.253
+Heavy-day rate  POWER: 3.67%  ERA5: 2.38%
+Elevation split at median 1248 m
+district
+Pakwach         932.0
+Gulu            954.0
+Soroti         1072.0
+Arua           1159.0
+Masaka         1163.0
+Kasese         1334.0
+Mbarara        1450.0
+Fort Portal    1503.0
+Kabale         1647.0
+Mbale          1953.0
+Dropped 70 rows (edge of series or unresolved gaps)
+Saved clean: (25500, 34)
+Heavy-day rate (target): 3.68%
+
+Rate by district:
+ district
+Arua           0.0557
+Fort Portal    0.0322
+Gulu           0.0431
+Kabale         0.0306
+Kasese         0.0286
+Masaka         0.0310
+Mbale          0.0604
+Mbarara        0.0306
+Pakwach        0.0271
+Soroti         0.0290
+
+Rate by season:
+ season_next
+DJF    0.0168
+JJA    0.0346
+MAM    0.0408
+SON    0.0546
+
+Rate by highland (1) / lowland (0):
+ highland
+0    0.0372
+1    0.0365

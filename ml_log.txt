@@ -1,0 +1,170 @@
+Train rows 20900, test rows 4590; identical test rows to the statistical model: yes
+
+==============================================================================
+Q6. Three ML models with default settings (expanding-window time CV on training data)
+==============================================================================
+Features (17): ['rain_lag1', 'rain_lag2', 'rain_roll3', 'rain_roll7', 'humidity_lag1', 'pressure_lag1', 'pressure_change', 'temp', 'wind', 'solar', 'elevation', 'season_DJF', 'season_JJA', 'season_MAM', 'season_SON', 'month_sin', 'month_cos']
+Metric for model selection: PR-AUC (average precision), because heavy-rain days are rare (about 3-4%).
+                                model  cv_pr_auc  cv_pr_sd  cv_roc_auc  cv_brier  fit_sec
+        Penalised logistic regression     0.1599    0.0320      0.8044    0.0340   0.1671
+     Random forest (bagging ensemble)     0.1548    0.0360      0.7867    0.0342   3.7029
+Gradient boosting (boosting ensemble)     0.1420    0.0251      0.7878    0.0346   0.4645
+Best default model on time-CV PR-AUC: Penalised logistic regression
+
+==============================================================================
+Q6b. Feature selection (done inside each CV fold, so no leakage)
+==============================================================================
+Filter scores (mutual information with the outcome, training data):
+ rain_lag1          0.0263
+rain_roll3         0.0156
+rain_roll7         0.0117
+humidity_lag1      0.0093
+rain_lag2          0.0064
+solar              0.0039
+month_sin          0.0028
+season_MAM         0.0024
+season_DJF         0.0023
+season_JJA         0.0021
+pressure_lag1      0.0019
+wind               0.0010
+elevation          0.0009
+season_SON         0.0007
+month_cos          0.0006
+temp               0.0000
+pressure_change    0.0000
+
+Embedded scores (random-forest importance, training data):
+ rain_lag1          0.3060
+rain_roll3         0.1362
+rain_roll7         0.0813
+rain_lag2          0.0737
+humidity_lag1      0.0725
+pressure_lag1      0.0594
+temp               0.0529
+solar              0.0522
+wind               0.0509
+pressure_change    0.0469
+month_sin          0.0181
+elevation          0.0167
+month_cos          0.0164
+season_SON         0.0054
+season_JJA         0.0047
+season_MAM         0.0035
+season_DJF         0.0031
+
+Model used for the comparison: Penalised logistic regression
+                                     variant  n_features  cv_pr_auc  cv_pr_sd  cv_roc_auc  cv_brier  fit_sec
+                                All features          17     0.1599    0.0320      0.8044    0.0340   0.0808
+           Filter: mutual information, top 8           8     0.1520    0.0324      0.7955    0.0342   1.2066
+Embedded: random-forest importance >= median           9     0.1561    0.0293      0.8048    0.0341   2.4264
+Decision: use the smallest feature set within 0.003 PR-AUC of the best -> All features
+
+Q6c. Computational cost, interpretability, scalability
+                                model  fit_sec
+        Penalised logistic regression    0.167
+     Random forest (bagging ensemble)    3.703
+Gradient boosting (boosting ensemble)    0.465 (seconds per fit, one CV fold)
+Interpretability: logistic regression gives coefficients; forests and boosting give only importances, so individual predictions are harder to explain to the officer.
+Scalability: logistic regression and histogram boosting scale roughly linearly with rows; random forest cost grows with trees and depth. Ten districts over seven years is small for all three; more districts or hourly data would favour boosting and logistic regression.
+
+==============================================================================
+Q7. Hyperparameter search (RandomizedSearchCV, time-ordered CV on training data only)
+==============================================================================
+Validation strategy: TimeSeriesSplit (5 expanding folds, 2-day gap). Random K-Fold would mix neighbouring days across folds and leak; GroupKFold by district ignores time order.
+
+Penalised logistic regression: search space = {'clf__C': [0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1, 3, 10, 30]}
+
+Random forest (bagging ensemble): search space = {'clf__n_estimators': [200, 400], 'clf__max_depth': [4, 6, 8, 12, None], 'clf__min_samples_leaf': [5, 10, 20, 40], 'clf__max_features': ['sqrt', 0.5, 0.8]}
+
+Gradient boosting (boosting ensemble): search space = {'clf__learning_rate': [0.03, 0.05, 0.1, 0.2], 'clf__max_iter': [100, 200, 300], 'clf__max_depth': [2, 3, 4, 6], 'clf__max_leaf_nodes': [8, 15, 31], 'clf__min_samples_leaf': [20, 50, 100], 'clf__l2_regularization': [0.0, 0.1, 1.0, 10.0]}
+
+                                 model                                                                                                                      best_params  default_cv_pr_auc  tuned_cv_pr_auc   gain  train_pr_auc  train_minus_cv  search_min
+        Penalised logistic regression                                                                                                                         {'C': 1}             0.1599           0.1599 0.0000        0.1832          0.0233      0.0420
+     Random forest (bagging ensemble)                                               {'n_estimators': 400, 'min_samples_leaf': 40, 'max_features': 0.8, 'max_depth': 6}             0.1548           0.1593 0.0045        0.2895          0.1302      2.6517
+Gradient boosting (boosting ensemble) {'min_samples_leaf': 50, 'max_leaf_nodes': 31, 'max_iter': 100, 'max_depth': 3, 'learning_rate': 0.03, 'l2_regularization': 0.1}             0.1420           0.1535 0.0115        0.2718          0.1184      0.2673
+Bias-variance: a large train-minus-CV gap means the model memorises training days (high variance); a small gap with low scores means high bias.
+Best tuned ML model (highest CV PR-AUC, training data only): Penalised logistic regression
+
+==============================================================================
+Final fits, thresholds and test predictions
+==============================================================================
+Penalised logistic regression: threshold 0.0918, fit 0.1s, predict 1.4 ms per 1000 rows
+Random forest (bagging ensemble): threshold 0.0833, fit 9.0s, predict 29.2 ms per 1000 rows
+Gradient boosting (boosting ensemble): threshold 0.0795, fit 0.4s, predict 2.8 ms per 1000 rows
+
+==============================================================================
+ Ablation study on the best ML model (retrain after each removal, time-CV PR-AUC on training data)
+==============================================================================
+Full model: CV PR-AUC 0.1599, CV ROC-AUC 0.8044
+
+SINGLE removals, ranked by PR-AUC lost (positive = the model gets worse without it):
+        removed  cv_pr_auc  cv_roc_auc  drop_pr_auc  drop_roc_auc
+      rain_lag1     0.1337      0.7792       0.0262        0.0251
+           temp     0.1539      0.7993       0.0059        0.0051
+      rain_lag2     0.1548      0.8074       0.0051       -0.0030
+     rain_roll3     0.1565      0.8046       0.0034       -0.0003
+      month_sin     0.1592      0.8072       0.0007       -0.0028
+           wind     0.1592      0.8036       0.0006        0.0008
+     season_DJF     0.1593      0.8049       0.0005       -0.0006
+  pressure_lag1     0.1594      0.8043       0.0005        0.0000
+     season_SON     0.1598      0.8043       0.0001        0.0000
+     season_JJA     0.1598      0.8046       0.0001       -0.0003
+      elevation     0.1598      0.8045       0.0000       -0.0002
+pressure_change     0.1599      0.8025      -0.0000        0.0019
+     season_MAM     0.1600      0.8048      -0.0002       -0.0005
+     rain_roll7     0.1606      0.8055      -0.0007       -0.0012
+      month_cos     0.1621      0.8042      -0.0023        0.0001
+  humidity_lag1     0.1626      0.8003      -0.0027        0.0041
+          solar     0.1629      0.8065      -0.0030       -0.0021
+
+GROUP removals, ranked by PR-AUC lost (positive = the model gets worse without it):
+                  removed  cv_pr_auc  cv_roc_auc  drop_pr_auc  drop_roc_auc
+    All rainfall features     0.0812      0.7181       0.0786        0.0863
+              Temperature     0.1539      0.7993       0.0059        0.0051
+           Season + month     0.1581      0.8068       0.0018       -0.0024
+Pressure (level + change)     0.1589      0.8018       0.0010        0.0026
+                     Wind     0.1592      0.8036       0.0006        0.0008
+                Elevation     0.1598      0.8045       0.0000       -0.0002
+                 Humidity     0.1626      0.8003      -0.0027        0.0041
+          Solar radiation     0.1629      0.8065      -0.0030       -0.0021
+
+Note: correlated features (today's rain, 3-day and 7-day totals) can cover for each other, so single removals understate their value; the group removals show the true contribution.
+
+==============================================================================
+Q9. Baseline vs statistical model vs ML model, identical test rows
+==============================================================================
+                                       model  roc_auc  pr_auc  brier  log_loss  threshold  precision  recall     f1  alert_rate
+              Baseline: seasonal climatology   0.6121  0.0386 0.0285    0.1314        NaN        NaN     NaN    NaN         NaN
+         Baseline: persistence (heavy today)   0.5841  0.0608 0.0475    0.6562     0.5000     0.1926  0.1926 0.1926      0.0294
+      Statistical model (logistic, log rain)   0.8193  0.1704 0.0264    0.1107     0.0651     0.1246  0.5481 0.2030      0.1294
+ML: Penalised logistic regression <- best ML   0.8154  0.1893 0.0262    0.1106     0.0918     0.1566  0.4593 0.2335      0.0863
+        ML: Random forest (bagging ensemble)   0.8176  0.1689 0.0264    0.1114     0.0833     0.1342  0.5407 0.2150      0.1185
+   ML: Gradient boosting (boosting ensemble)   0.8177  0.1712 0.0265    0.1118     0.0795     0.1357  0.5037 0.2138      0.1092
+
+At equal workload (top x% of days flagged), events caught out of 135 heavy days:
+      model  alert_rate  alerts  events_caught  recall  precision
+Persistence        0.03     137             26  0.1926     0.1898
+Statistical        0.03     137             33  0.2444     0.2409
+ML (logreg)        0.03     137             32  0.2370     0.2336
+Persistence        0.06     275             28  0.2074     0.1018
+Statistical        0.06     275             45  0.3333     0.1636
+ML (logreg)        0.06     275             51  0.3778     0.1855
+Persistence        0.13     596             34  0.2519     0.0570
+Statistical        0.13     596             74  0.5481     0.1242
+ML (logreg)        0.13     596             74  0.5481     0.1242
+
+Calibration on the test set (intercept ideal 0, slope ideal 1):
+  Statistical: intercept 0.144, slope 1.106, mean predicted 0.0335 vs observed 0.0294
+  ML (logreg): intercept -0.022, slope 1.066, mean predicted 0.0351 vs observed 0.0294
+
+Paired block bootstrap by calendar week (1000 reps), ML minus statistical model:
+  ROC-AUC: mean -0.0049, 95% interval -0.0215 to +0.0095
+  PR-AUC: mean +0.0166, 95% interval -0.0046 to +0.0376
+  Brier (negative = ML better): mean -0.0002, 95% interval -0.0006 to +0.0002
+
+Recommendation rule: choose ML only if ROC-AUC gain >= 0.02 with the interval above 0, PR-AUC gain > 0 and Brier not worse; otherwise keep the interpretable statistical model.
+Result: Statistical model recommended (ML gain is not clearly meaningful)
+
+Cost:  {'logreg': {'fit_sec': 0.065, 'predict_ms_per_1000': 1.371}, 'rf': {'fit_sec': 8.997, 'predict_ms_per_1000': 29.208}, 'hgb': {'fit_sec': 0.364, 'predict_ms_per_1000': 2.818}}
+
+Saved B40820_B36111_ML_model.pkl, B40820_B36111_recommended_model.pkl (type = stat), ml_predictions.csv, ablation_table.csv, final_comparison.csv, figures/.  Total run time 4.2 min

@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+venv/
+.venv/
+
+# Do not publish headline data, credentials or secrets
+B40820_B36111_text.csv
+text_themes.csv
+*.env
+.env
+.streamlit/secrets.toml
+secrets.*
+
+# OS files
+.DS_Store
+Thumbs.db
